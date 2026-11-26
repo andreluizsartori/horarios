@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Horários Ana e André</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f6d74">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -62,6 +67,10 @@ td.h b{color:var(--ink);font-size:14px;display:block}
 td.on{background:var(--cs);font-weight:800;color:var(--ink)}
 td.hj{box-shadow:inset 0 0 0 999px #8881}
 tr.ti td{padding:2px;font-size:12px;color:var(--mut);background:repeating-linear-gradient(135deg,transparent 0 6px,var(--soft) 6px 12px)}
+.row.outro{background:var(--soft)}.outro .t{font-size:18px;font-weight:700;color:var(--mut)}
+td.ot{background:var(--soft);color:var(--mut);font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+td.h i{font-style:normal;display:block;font-size:12px}
+.intv{padding:8px 16px;color:var(--mut);font-size:13px;border-top:1px solid var(--line)}
 .nota{color:var(--mut);font-size:13px;margin-top:18px}
 @media(max-width:420px){th,td{font-size:14px}td.h{width:3.9em;padding-left:8px}.row{grid-template-columns:4.9em minmax(0,1fr);padding-inline:12px}}
 @media(prefers-reduced-motion:no-preference){#conteudo{animation:in .25s ease}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
@@ -89,23 +98,31 @@ function grade(ini,n,dur,depois,pausa){
   for(let i=1;i<=n;i++){out.push({n:i,ini:t,fim:t+dur});t+=dur;
     if(i===depois&&i<n){out.push({int:true,ini:t,fim:t+pausa});t+=pausa}}
   return out}
+/* Cada turno é uma função do dia (0=Seg … 4=Sex), pois o intervalo pode mudar de lugar */
 const ESCOLAS={
   jandira:{nome:"Jandira D'Ávila",turnos:{
-    manha:grade('7:30',6,45,3,15),tarde:grade('13:30',6,45,3,15),noite:grade('18:30',5,39,2,15)}},
+    manha:()=>grade('7:30',6,45,3,15),
+    tarde:()=>grade('13:30',6,45,3,15),
+    noite:()=>grade('18:30',5,39,2,15)}},
   nagib:{nome:'Nagib Zattar',turnos:{
-    manha:grade('7:15',6,45,3,15),tarde:grade('13:15',6,45,3,15),noite:grade('18:30',5,40,2,10)}}
+    manha:()=>grade('7:15',6,45,4,15),                      /* intervalo 10:15–10:30 */
+    tarde:d=>grade('13:15',6,45,d<=1?4:3,15),               /* Seg/Ter após a 4ª; Qua–Sex após a 3ª */
+    noite:()=>grade('18:30',5,40,2,10)}}
 };
+const G=(e,t,d)=>ESCOLAS[e].turnos[t](d);
 const TURNOS={manha:'Manhã',tarde:'Tarde',noite:'Noite'};
 const ORDEM_T=['manha','tarde','noite'];
 const DIAS=['Seg','Ter','Qua','Qui','Sex'];
 const DIAS_L=['Segunda','Terça','Quarta','Quinta','Sexta'];
 
-/* ---------- Aulas: [dia(0=Seg), escola, turno, aula, turma] ---------- */
-const A=(d,e,t,lista)=>lista.map(([n,turma])=>({d,e,t,n,turma}));
+/* ---------- Aulas: dia (0=Seg), escola, turno, [nº da aula, turma] ----------
+   "H.A" = hora-atividade; "Mestrado" = horário do mestrado */
+const A=(d,e,t,lista)=>lista.map(([n,turma])=>({d,e,t,n,turma,k:turma==='H.A'?'ha':turma==='Mestrado'?'mest':'aula'}));
+const M=n=>Array.from({length:n.length},(_,i)=>[n[i],'Mestrado']);
 const PESSOAS={
   andre:{nome:'André',aulas:[
     ...A(0,'jandira','manha',[[1,'301'],[2,'2ª01'],[6,'3ª01']]),
-    ...A(0,'jandira','tarde',[[3,'2ª03']]),
+    ...A(0,'jandira','tarde',[[3,'2ª03'],[4,'2ª03']]),
     ...A(1,'jandira','manha',[[1,'1ª04'],[2,'1ª04'],[3,'3ª02'],[4,'1ª01'],[5,'2ª02'],[6,'301']]),
     ...A(1,'jandira','noite',[[1,'2ª05'],[3,'2ª04'],[4,'1ª06'],[5,'1ª05']]),
     ...A(2,'jandira','manha',[[1,'1ª02'],[3,'3ª02'],[4,'2ª01']]),
@@ -113,20 +130,30 @@ const PESSOAS={
     ...A(4,'jandira','manha',[[1,'201'],[2,'201'],[3,'1ª01'],[4,'3ª01'],[5,'2ª02'],[6,'1ª02']])
   ]},
   ana:{nome:'Ana',aulas:[
-    /* Ex.: ...A(0,'nagib','manha',[[1,'1ª01'],[2,'1ª01']]), */
+    ...A(0,'nagib','manha',M([2,3,4,5,6])),
+    ...A(0,'nagib','tarde',[[1,'3º6'],[2,'1º6'],[3,'H.A'],[4,'3º4']]),
+    ...A(1,'nagib','manha',M([2,3,4,5,6])),
+    ...A(1,'nagib','tarde',M([1,2,3])),
+    ...A(2,'nagib','tarde',[[1,'2º5'],[2,'1º8'],[3,'2º6'],[4,'1º7'],[5,'1º9'],[6,'1º7']]),
+    ...A(2,'nagib','noite',[[1,'3º7'],[2,'3º7'],[3,'2º11'],[4,'2º10'],[5,'2º10']]),
+    ...A(3,'nagib','manha',[[2,'3º3'],[3,'3º2'],[4,'3º2'],[5,'H.A'],[6,'3º3']]),
+    ...A(3,'nagib','tarde',[[1,'3º6'],[2,'2º7'],[3,'2º5'],[4,'1º9'],[5,'2º7'],[6,'2º6']]),
+    ...A(3,'nagib','noite',[[1,'3º6'],[2,'2º11'],[3,'3º8'],[4,'3º8'],[5,'3º6']]),
+    ...A(4,'nagib','tarde',[[1,'3º4'],[2,'1º8'],[3,'H.A'],[4,'1º6'],[5,'H.A']])
   ]}
 };
 
 /* ---------- Estado ---------- */
 const ls={get(k,d){try{return localStorage.getItem(k)||d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const agora=new Date();
 const hojeIdx=()=>{const w=new Date().getDay();return w>=1&&w<=5?w-1:-1};
 let pessoa=ls.get('hor_pessoa','andre');
 let modo=ls.get('hor_modo','dia');
 let dia=hojeIdx()>=0?hojeIdx():0;
 const $=id=>document.getElementById(id);
+const nAulas=l=>l.filter(a=>a.k==='aula').length;
+const slot=a=>G(a.e,a.t,a.d).find(s=>!s.int&&s.n===a.n);
 
-function blocos(aulas){ /* agrupa por escola+turno, na ordem do dia */
+function blocos(aulas){ /* agrupa por escola+turno */
   const m=new Map();
   aulas.forEach(a=>{const k=a.e+'|'+a.t;if(!m.has(k))m.set(k,{e:a.e,t:a.t,aulas:[]});m.get(k).aulas.push(a)});
   return[...m.values()].sort((x,y)=>ORDEM_T.indexOf(x.t)-ORDEM_T.indexOf(y.t)||x.e.localeCompare(y.e))}
@@ -137,50 +164,62 @@ function renderDia(){
   let h='<div class="dias" role="group" aria-label="Dia">'+DIAS.map((d,i)=>
     `<button data-d="${i}" aria-pressed="${i===dia}">${d}<small>${i===hoje?'hoje':'&nbsp;'}</small></button>`).join('')+'</div>';
   const doDia=p.aulas.filter(a=>a.d===dia);
-  if(!p.aulas.length){return h+`<div class="vazio"><b>Horários da ${p.nome} ainda não cadastrados</b>Mande a grade dela ao Claude para preencher.</div>`}
-  if(!doDia.length){return h+`<div class="vazio"><b>Sem aulas na ${DIAS_L[dia].toLowerCase()}</b>Dia livre para ${p.nome}.</div>`}
-  const bl=blocos(doDia);
-  const ini=Math.min(...doDia.map(a=>slot(a).ini)),fim=Math.max(...doDia.map(a=>slot(a).fim));
-  h+=`<p class="resumo"><b>${doDia.length} aula${doDia.length>1?'s':''}</b> na ${DIAS_L[dia].toLowerCase()} · começa ${fmt(ini)} · termina ${fmt(fim)}</p>`;
+  const so=doDia.filter(a=>a.k==='aula');
+  if(!so.length&&!doDia.length)return h+`<div class="vazio"><b>Sem aulas na ${DIAS_L[dia].toLowerCase()}</b>Dia livre para ${p.nome}.</div>`;
+  if(so.length){
+    const ini=Math.min(...so.map(a=>slot(a).ini)),fim=Math.max(...so.map(a=>slot(a).fim));
+    h+=`<p class="resumo"><b>${so.length} aula${so.length>1?'s':''}</b> na ${DIAS_L[dia].toLowerCase()} · primeira ${fmt(ini)} · última termina ${fmt(fim)}</p>`;
+  }else h+=`<p class="resumo"><b>Sem aulas</b> na ${DIAS_L[dia].toLowerCase()}</p>`;
   let proxMarcada=false;
-  bl.forEach(b=>{
-    const esc=ESCOLAS[b.e],g=esc.turnos[b.t];
+  blocos(doDia).forEach(b=>{
+    const esc=ESCOLAS[b.e],g=G(b.e,b.t,dia);
     h+=`<section class="turno"><div class="th"><b>${TURNOS[b.t]}</b><span>${esc.nome} · ${fmt(g[0].ini)}–${fmt(g[g.length-1].fim)}</span></div>`;
-    const porN={};b.aulas.forEach(a=>porN[a.n]=a.turma);
+    const porN={};b.aulas.forEach(a=>porN[a.n]=a);
     for(let i=0;i<g.length;i++){
       const s=g[i];
       if(s.int){h+=`<div class="row int"><div class="hr">${fmt(s.ini)}</div><div>Intervalo · ${s.fim-s.ini} min</div></div>`;continue}
-      const turma=porN[s.n];
-      if(!turma){h+=`<div class="row livre"><div class="hr">${fmt(s.ini)}</div><div>${s.n}ª aula · livre</div></div>`;continue}
-      /* junta aulas seguidas da mesma turma */
-      let j=i,ns=[s.n];
-      while(g[j+1]&&!g[j+1].int&&porN[g[j+1].n]===turma){j++;ns.push(g[j].n)}
+      const a=porN[s.n];
+      if(!a){h+=`<div class="row livre"><div class="hr">${fmt(s.ini)}</div><div>${s.n}ª aula · livre</div></div>`;continue}
+      /* junta horários seguidos da mesma turma (mestrado atravessa o intervalo) */
+      let j=i;const ns=[s.n];
+      for(;;){let k=j+1;
+        if(g[k]&&g[k].int&&a.k==='mest')k++;
+        if(g[k]&&!g[k].int&&porN[g[k].n]&&porN[g[k].n].turma===a.turma){j=k;ns.push(g[k].n)}else break}
       const f=g[j].fim;let tag='',cls='';
       if(dia===hoje){
-        if(nowM>=s.ini&&nowM<f){tag='<span class="tag">agora</span>';cls=' agora'}
-        else if(nowM<s.ini&&!proxMarcada){tag='<span class="tag prox">próxima</span>';proxMarcada=true}
-        if(nowM>=s.ini&&nowM<f)proxMarcada=true}
-      h+=`<div class="row aula${cls}"><div class="hr">${fmt(s.ini)}<small>até ${fmt(f)}</small></div><div><div class="t">${turma}${tag}</div><div class="d">${ns.length>1?ns.join('ª e ')+'ª aulas':s.n+'ª aula'} · Física</div></div></div>`;
+        if(nowM>=s.ini&&nowM<f){tag='<span class="tag">agora</span>';cls=' agora';proxMarcada=true}
+        else if(nowM<s.ini&&!proxMarcada&&a.k==='aula'){tag='<span class="tag prox">próxima</span>';proxMarcada=true}}
+      const det=a.k==='ha'?'Hora-atividade':a.k==='mest'?'Mestrado':(ns.length>1?ns.join('ª e ')+'ª aulas':s.n+'ª aula')+' · Física';
+      const nome=a.k==='ha'?'H.A':a.turma;
+      h+=`<div class="row ${a.k==='aula'?'aula':'outro'}${cls}"><div class="hr">${fmt(s.ini)}<small>até ${fmt(f)}</small></div><div><div class="t">${nome}${tag}</div><div class="d">${a.k==='aula'?det:(ns.length>1?ns[0]+'ª a '+ns[ns.length-1]+'ª aula':s.n+'ª aula')}</div></div></div>`;
       i=j}
     h+='</section>'});
   return h}
 
-function slot(a){return ESCOLAS[a.e].turnos[a.t].find(s=>!s.int&&s.n===a.n)}
-
 function renderSemana(){
   const p=PESSOAS[pessoa];const hoje=hojeIdx();
-  if(!p.aulas.length)return`<div class="vazio" style="margin-top:14px"><b>Horários da ${p.nome} ainda não cadastrados</b>Mande a grade dela ao Claude para preencher.</div>`;
-  const dias=new Set(p.aulas.map(a=>a.d)).size;
-  let h=`<p class="resumo"><b>${p.aulas.length} aulas</b> na semana, em ${dias} dia${dias>1?'s':''}</p>`;
+  const dias=new Set(p.aulas.filter(a=>a.k==='aula').map(a=>a.d)).size;
+  const ha=p.aulas.filter(a=>a.k==='ha').length;
+  let h=`<p class="resumo"><b>${nAulas(p.aulas)} aulas</b> na semana, em ${dias} dia${dias>1?'s':''}${ha?` · ${ha} H.A`:''}</p>`;
   blocos(p.aulas).forEach(b=>{
-    const esc=ESCOLAS[b.e],g=esc.turnos[b.t];
-    const mapa={};b.aulas.forEach(a=>mapa[a.d+'-'+a.n]=a.turma);
-    h+=`<section class="turno"><div class="th"><b>${TURNOS[b.t]}</b><span>${esc.nome} · ${fmt(g[0].ini)}–${fmt(g[g.length-1].fim)}</span></div><table><thead><tr><th class="hcol" style="width:4.6em"></th>${DIAS.map((d,i)=>`<th class="${i===hoje?'hoje':''}">${d}</th>`).join('')}</tr></thead><tbody>`;
-    g.forEach(s=>{
-      if(s.int){h+=`<tr class="ti"><td colspan="6">intervalo ${fmt(s.ini)}–${fmt(s.fim)}</td></tr>`;return}
-      h+=`<tr><td class="h"><b>${s.n}ª</b>${fmt(s.ini)}</td>`+DIAS.map((_,d)=>{
-        const t=mapa[d+'-'+s.n];return`<td class="${t?'on':''}${d===hoje?' hj':''}">${t||''}</td>`}).join('')+'</tr>'});
-    h+='</tbody></table></section>'});
+    const esc=ESCOLAS[b.e];
+    const gs=[0,1,2,3,4].map(d=>G(b.e,b.t,d));
+    const base=gs[0].filter(s=>!s.int);
+    const posInt=new Set(gs.map(g=>g.findIndex(s=>s.int)));
+    const mapa={};b.aulas.forEach(a=>mapa[a.d+'-'+a.n]=a);
+    h+=`<section class="turno"><div class="th"><b>${TURNOS[b.t]}</b><span>${esc.nome} · ${fmt(gs[0][0].ini)}–${fmt(gs[0][gs[0].length-1].fim)}</span></div><table><thead><tr><th style="width:4.6em"></th>${DIAS.map((d,i)=>`<th class="${i===hoje?'hoje':''}">${d}</th>`).join('')}</tr></thead><tbody>`;
+    base.forEach(s=>{
+      const tempos=[...new Set(gs.map(g=>fmt(g.find(x=>!x.int&&x.n===s.n).ini)))];
+      h+=`<tr><td class="h"><b>${s.n}ª</b>${tempos.map(t=>`<i>${t}</i>`).join('')}</td>`+DIAS.map((_,d)=>{
+        const a=mapa[d+'-'+s.n];const c=a?(a.k==='aula'?'on':'ot'):'';
+        return`<td class="${c}${d===hoje?' hj':''}">${a?(a.k==='mest'?'Mestr.':a.turma):''}</td>`}).join('')+'</tr>';
+      if(posInt.size===1){const gi=gs[0].findIndex(x=>!x.int&&x.n===s.n);const nx=gs[0][gi+1];
+        if(nx&&nx.int)h+=`<tr class="ti"><td colspan="6">intervalo ${fmt(nx.ini)}–${fmt(nx.fim)}</td></tr>`}});
+    h+='</tbody></table>';
+    if(posInt.size>1){
+      const grupos={};gs.forEach((g,d)=>{const it=g.find(x=>x.int);const k=fmt(it.ini)+'–'+fmt(it.fim);(grupos[k]=grupos[k]||[]).push(DIAS[d])});
+      h+=`<div class="intv">Intervalo: ${Object.entries(grupos).map(([k,ds])=>ds.join(', ')+' '+k).join(' · ')}</div>`}
+    h+='</section>'});
   return h}
 
 function render(){
@@ -196,6 +235,7 @@ $('modo').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
 $('conteudo').addEventListener('click',e=>{const b=e.target.closest('.dias button');if(!b)return;dia=+b.dataset.d;render()});
 setInterval(()=>{if(modo==='dia')render()},60000);
 render();
+if('serviceWorker' in navigator&&location.protocol==='https:'&&location.hostname.endsWith('github.io')){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 }
 </script>
 </body>
